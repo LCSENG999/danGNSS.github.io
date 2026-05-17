@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>边坡坍塌GNSS表面位移监测看板</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- ECharts CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        bgMain: '#0F172A',
+                        bgCard: '#1E293B',
+                        textMain: '#E2E8F0',
+                        textSecondary: '#94A3B8',
+                        normal: '#22C55E',
+                        warning: '#F59E0B',
+                        danger: '#EF4444',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .card-shadow {
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+            }
+            .glow {
+                box-shadow: 0 0 15px rgba(22, 93, 255, 0.3);
+            }
+        }
+    </style>
+</head>
+<body class="bg-bgMain text-textMain min-h-screen">
+    <!-- 顶部导航栏 -->
+    <header class="bg-bgCard border-b border-primary/30 sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white">边坡坍塌GNSS表面位移监测系统</h1>
+                        <p class="text-textSecondary text-sm">Surface Displacement Monitoring Dashboard</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-right">
+                        <p class="text-textSecondary text-xs">监测日期</p>
+                        <p class="font-semibold">2026年1月1日</p>
+                    </div>
+                    <div class="w-px h-10 bg-primary/30"></div>
+                    <div class="flex items-center space-x-2">
+                        <span class="w-3 h-3 bg-danger rounded-full animate-pulse"></span>
+                        <span class="text-danger font-semibold">坍塌预警</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-6">
+        <!-- 统计卡片区域 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <!-- 最大位移值 -->
+            <div class="bg-bgCard rounded-xl p-5 card-shadow border border-primary/20">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-textSecondary text-sm mb-1">最大位移值</p>
+                        <p class="text-3xl font-bold text-white" id="maxDisplacement">--</p>
+                        <p class="text-textSecondary text-xs mt-1">Max Displacement</p>
+                    </div>
+                    <div class="w-14 h-14 bg-primary/20 rounded-xl flex items-center justify-center">
+                        <svg class="w-7 h-7 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 传感器量程 -->
+            <div class="bg-bgCard rounded-xl p-5 card-shadow border border-primary/20">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-textSecondary text-sm mb-1">传感器量程</p>
+                        <p class="text-3xl font-bold text-white">±100<span class="text-lg">mm</span></p>
+                        <p class="text-textSecondary text-xs mt-1">Sensor Range</p>
+                    </div>
+                    <div class="w-14 h-14 bg-normal/20 rounded-xl flex items-center justify-center">
+                        <svg class="w-7 h-7 text-normal" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 当前状态 -->
+            <div class="bg-bgCard rounded-xl p-5 card-shadow border border-danger/30 glow">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-textSecondary text-sm mb-1">当前状态</p>
+                        <p class="text-3xl font-bold text-danger">坍塌预警</p>
+                        <p class="text-textSecondary text-xs mt-1">Current Status</p>
+                    </div>
+                    <div class="w-14 h-14 bg-danger/20 rounded-xl flex items-center justify-center">
+                        <svg class="w-7 h-7 text-danger" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 监测时长 -->
+            <div class="bg-bgCard rounded-xl p-5 card-shadow border border-primary/20">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-textSecondary text-sm mb-1">监测时长</p>
+                        <p class="text-3xl font-bold text-white">24<span class="text-lg">小时</span></p>
+                        <p class="text-textSecondary text-xs mt-1">Monitoring Duration</p>
+                    </div>
+                    <div class="w-14 h-14 bg-warning/20 rounded-xl flex items-center justify-center">
+                        <svg class="w-7 h-7 text-warning" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 曲线图区域 -->
+        <div class="bg-bgCard rounded-xl p-6 card-shadow border border-primary/20 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white">三轴位移实时曲线图</h2>
+                    <p class="text-textSecondary text-sm">X/Y/Z Axis Displacement Real-time Curve</p>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-3 h-3 bg-normal/30 border border-normal rounded"></span>
+                        <span class="text-textSecondary text-sm">正常阶段</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="w-3 h-3 bg-warning/30 border border-warning rounded"></span>
+                        <span class="text-textSecondary text-sm">突变阶段</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="w-3 h-3 bg-danger/30 border border-danger rounded"></span>
+                        <span class="text-textSecondary text-sm">超量程阶段</span>
+                    </div>
+                </div>
+            </div>
+            <div id="displacementChart" class="w-full h-96"></div>
+        </div>
+
+        <!-- 数据表区域 -->
+        <div class="bg-bgCard rounded-xl p-6 card-shadow border border-primary/20">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white">逐小时监测数据表</h2>
+                    <p class="text-textSecondary text-sm">Hourly Monitoring Data Table</p>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <span class="px-3 py-1 bg-danger/20 text-danger text-xs rounded-full">超量程数据已高亮</span>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-primary/30">
+                            <th class="text-left py-3 px-4 font-semibold text-textSecondary">时间</th>
+                            <th class="text-right py-3 px-4 font-semibold text-textSecondary">X位移 (mm)</th>
+                            <th class="text-right py-3 px-4 font-semibold text-textSecondary">Y位移 (mm)</th>
+                            <th class="text-right py-3 px-4 font-semibold text-textSecondary">Z位移 (mm)</th>
+                            <th class="text-center py-3 px-4 font-semibold text-textSecondary">状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody">
+                        <!-- 数据将通过JavaScript动态填充 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-bgCard border-t border-primary/30 mt-8 py-4">
+        <div class="container mx-auto px-4 text-center text-textSecondary text-sm">
+            <p>边坡安全监测系统 · GNSS表面位移监测模块 · 数据更新时间：2026-01-01 23:00</p>
+        </div>
+    </footer>
+
+    <script>
+        // ==================== 数据生成模块 ====================
+        /**
+         * 生成24小时GNSS监测数据
+         * 数据特征：
+         * 00:00-17:00: 三轴稳定在±5mm范围内，小幅随机波动
+         * 18:00-19:00: 边坡失稳极速位移，三轴同步快速增大
+         * 20:00-23:00: 超出±100mm传感器量程，显示溢出状态
+         */
+        function generateMonitoringData() {
+            const data = [];
+            const hours = Array.from({length: 24}, (_, i) => i);
+            
+            hours.forEach(hour => {
+                let x, y, z, status;
+                
+                if (hour <= 17) {
+                    // 00:00-17:00: 正常阶段，±5mm范围内随机波动
+                    x = (Math.random() - 0.5) * 10; // -5 ~ 5
+                    y = (Math.random() - 0.5) * 10;
+                    z = (Math.random() - 0.5) * 10;
+                    status = '正常';
+                } else if (hour <= 19) {
+                    // 18:00-19:00: 突变阶段，快速增大
+                    // 18点: 30-50mm, 19点: 70-90mm
+                    const baseValue = hour === 18 ? 40 : 80;
+                    const variation = 20;
+                    x = baseValue + (Math.random() - 0.5) * variation;
+                    y = baseValue + (Math.random() - 0.5) * variation;
+                    z = baseValue + (Math.random() - 0.5) * variation;
+                    status = '突变';
+                } else {
+                    // 20:00-23:00: 超量程阶段，超出±100mm
+                    x = 100 + Math.random() * 50; // 100 ~ 150
+                    y = 100 + Math.random() * 50;
+                    z = 100 + Math.random() * 50;
+                    status = '超量程';
+                }
+                
+                // 保留2位小数
+                x = parseFloat(x.toFixed(2));
+                y = parseFloat(y.toFixed(2));
+                z = parseFloat(z.toFixed(2));
+                
+                data.push({
+                    time: `${hour.toString().padStart(2, '0')}:00`,
+                    hour: hour,
+                    x: x,
+                    y: y,
+                    z: z,
+                    status: status,
+                    isOverflow: Math.abs(x) > 100 || Math.abs(y) > 100 || Math.abs(z) > 100
+                });
+            });
+            
+            return data;
+        }
+
+        // 生成监测数据
+        const monitoringData = generateMonitoringData();
+
+        // ==================== 统计数据计算 ====================
+        function calculateStats() {
+            let maxValue = 0;
+            monitoringData.forEach(item => {
+                const currentMax = Math.max(Math.abs(item.x), Math.abs(item.y), Math.abs(item.z));
+                if (currentMax > maxValue) {
+                    maxValue = currentMax;
+                }
+            });
+            return maxValue.toFixed(2);
+        }
+
+        // 更新最大位移值显示
+        document.getElementById('maxDisplacement').textContent = calculateStats() + ' mm';
+
+        // ==================== ECharts 曲线图渲染 ====================
+        function initChart() {
+            const chartDom = document.getElementById('displacementChart');
+            const myChart = echarts.init(chartDom);
+            
+            const times = monitoringData.map(item => item.time);
+            const xData = monitoringData.map(item => item.x);
+            const yData = monitoringData.map(item => item.y);
+            const zData = monitoringData.map(item => item.z);
+            
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: {
+                    trigger: 'axis',
+                    backgroundColor: 'rgba(30, 41, 59, 0.95)',
+                    borderColor: '#165DFF',
+                    textStyle: {
+                        color: '#E2E8F0'
+                    },
+                    formatter: function(params) {
+                        let result = `<div style="font-weight: bold; margin-bottom: 8px;">${params[0].axisValue}</div>`;
+                        params.forEach(param => {
+                            const value = Math.abs(param.value) > 100 
+                                ? `<span style="color: #EF4444; font-weight: bold;">${param.value} (超量程)</span>`
+                                : param.value.toFixed(2);
+                            result += `<div style="display: flex; align-items: center; margin: 4px 0;">
+                                <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: ${param.color}; margin-right: 8px;"></span>
+                                ${param.seriesName}: ${value} mm
+                            </div>`;
+                        });
+                        return result;
+                    }
+                },
+                legend: {
+                    data: ['X轴位移', 'Y轴位移', 'Z轴位移'],
+                    textStyle: {
+                        color: '#94A3B8'
+                    },
+                    top: 10,
+                    right: 10
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '15%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: times,
+                    axisLine: {
+                        lineStyle: {
+                            color: '#334155'
+                        }
+                    },
+                    axisLabel: {
+                        color: '#94A3B8'
+                    },
+                    splitLine: {
+                        show: true,
+                        lineStyle: {
+                            color: 'rgba(51, 65, 85, 0.3)'
+                        }
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '位移 (mm)',
+                    nameTextStyle: {
+                        color: '#94A3B8'
+                    },
+                    axisLine: {
+                        lineStyle: {
+                            color: '#334155'
+                        }
+                    },
+                    axisLabel: {
+                        color: '#94A3B8'
+                    },
+                    splitLine: {
+                        lineStyle: {
+                            color: 'rgba(51, 65, 85, 0.3)'
+                        }
+                    },
+                    min: -120,
+                    max: 160
+                },
+                series: [
+                    {
+                        name: 'X轴位移',
+                        type: 'line',
+                        data: xData,
+                        smooth: true,
+                        lineStyle: {
+                            width: 2,
+                            color: '#3B82F6'
+                        },
+                        itemStyle: {
+                            color: '#3B82F6'
+                        },
+                        symbol: 'circle',
+                        symbolSize: 6
+                    },
+                    {
+                        name: 'Y轴位移',
+                        type: 'line',
+                        data: yData,
+                        smooth: true,
+                        lineStyle: {
+                            width: 2,
+                            color: '#10B981'
+                        },
+                        itemStyle: {
+                            color: '#10B981'
+                        },
+                        symbol: 'circle',
+                        symbolSize: 6
+                    },
+                    {
+                        name: 'Z轴位移',
+                        type: 'line',
+                        data: zData,
+                        smooth: true,
+                        lineStyle: {
+                            width: 2,
+                            color: '#F59E0B'
+                        },
+                        itemStyle: {
+                            color: '#F59E0B'
+                        },
+                        symbol: 'circle',
+                        symbolSize: 6
+                    }
+                ],
+                markLine: {
+                    silent: true,
+                    data: [
+                        {
+                            yAxis: 100,
+                            lineStyle: {
+                                color: '#EF4444',
+                                type: 'dashed',
+                                width: 2
+                            },
+                            label: {
+                                show: true,
+                                position: 'end',
+                                formatter: '+100mm 量程上限',
+                                color: '#EF4444',
+                                fontSize: 11
+                            }
+                        },
+                        {
+                            yAxis: -100,
+                            lineStyle: {
+                                color: '#EF4444',
+                                type: 'dashed',
+                                width: 2
+                            },
+                            label: {
+                                show: true,
+                                position: 'end',
+                                formatter: '-100mm 量程下限',
+                                color: '#EF4444',
+                                fontSize: 11
+                            }
+                        }
+                    ]
+                }
+            };
+            
+            myChart.setOption(option);
+            
+            // 添加背景区域着色（使用markArea）
+            setTimeout(function() {
+                myChart.setOption({
+                    series: [{
+                        markArea: {
+                            silent: true,
+                            data: [
+                                [
+                                    {
+                                        xAxis: '00:00',
+                                        itemStyle: {
+                                            color: 'rgba(34, 197, 94, 0.08)'
+                                        }
+                                    },
+                                    {
+                                        xAxis: '17:00'
+                                    }
+                                ],
+                                [
+                                    {
+                                        xAxis: '17:00',
+                                        itemStyle: {
+                                            color: 'rgba(245, 158, 11, 0.1)'
+                                        }
+                                    },
+                                    {
+                                        xAxis: '19:00'
+                                    }
+                                ],
+                                [
+                                    {
+                                        xAxis: '19:00',
+                                        itemStyle: {
+                                            color: 'rgba(239, 68, 68, 0.1)'
+                                        }
+                                    },
+                                    {
+                                        xAxis: '23:00'
+                                    }
+                                ]
+                            ]
+                        }
+                    }]
+                });
+            }, 100);
+            
+            // 响应式调整
+            window.addEventListener('resize', function() {
+                myChart.resize();
+            });
+        }
+
+        // ==================== 数据表渲染 ====================
+        function renderDataTable() {
+            const tbody = document.getElementById('dataTableBody');
+            let html = '';
+            
+            monitoringData.forEach(item => {
+                const rowClass = item.isOverflow 
+                    ? 'bg-danger/10 border-b border-danger/20' 
+                    : 'border-b border-primary/10 hover:bg-primary/5';
+                
+                const statusClass = item.status === '正常' 
+                    ? 'text-normal bg-normal/10' 
+                    : item.status === '突变' 
+                        ? 'text-warning bg-warning/10' 
+                        : 'text-danger bg-danger/10';
+                
+                const valueClass = item.isOverflow ? 'text-danger font-bold' : '';
+                
+                html += `
+                    <tr class="${rowClass} transition-colors">
+                        <td class="py-3 px-4 font-medium">${item.time}</td>
+                        <td class="py-3 px-4 text-right ${valueClass}">${item.x}</td>
+                        <td class="py-3 px-4 text-right ${valueClass}">${item.y}</td>
+                        <td class="py-3 px-4 text-right ${valueClass}">${item.z}</td>
+                        <td class="py-3 px-4 text-center">
+                            <span class="px-2 py-1 rounded-full text-xs font-medium ${statusClass}">${item.status}</span>
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            tbody.innerHTML = html;
+        }
+
+        // ==================== 页面初始化 ====================
+        document.addEventListener('DOMContentLoaded', function() {
+            // 渲染图表
+            initChart();
+            // 渲染数据表
+            renderDataTable();
+        });
+    </script>
+</body>
+</html>
